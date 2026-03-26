@@ -1,0 +1,850 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Agua San Juan — Transparencia Hídrica</title>
+<meta name="description" content="Datos oficiales sobre el consumo de agua en San Juan: agricultura, minería, agua potable. Interactivo y educacional.">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700;900&family=Albert+Sans:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+:root {
+  --bg:        #f7f5f0;
+  --bg2:       #ffffff;
+  --bg3:       #f0ede6;
+  --bg4:       #e8e4db;
+  --bg5:       #ede9e1;
+
+  --ink:       #1a1714;
+  --ink2:      #3d3830;
+  --ink3:      #7a7268;
+  --ink4:      #b0a898;
+
+  --border:    rgba(26,23,20,.09);
+  --border2:   rgba(26,23,20,.16);
+
+  --blue:      #1a5fa8;
+  --blue-bg:   #e8f0fb;
+  --teal:      #0e7a62;
+  --teal-bg:   #e4f5ef;
+  --amber:     #8a5c00;
+  --amber-bg:  #fef3d8;
+  --red:       #b83232;
+  --red-bg:    #fdeaea;
+  --green:     #2a6b3a;
+  --green-bg:  #e8f5ec;
+  --purple:    #4d3a9e;
+  --purple-bg: #eeebfb;
+
+  --agro-c:    #1a5fa8;
+  --potable-c: #0e7a62;
+  --mineria-c: #b83232;
+  --ind-c:     #8a5c00;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: 'Albert Sans', sans-serif;
+  font-size: 16px;
+  line-height: 1.65;
+  overflow-x: hidden;
+}
+
+/* ── SCROLLBAR ── */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: var(--bg3); }
+::-webkit-scrollbar-thumb { background: var(--ink4); border-radius: 3px; }
+
+/* ── NAV ── */
+nav {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 200;
+  height: 56px;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 48px;
+  background: rgba(247,245,240,.94);
+  backdrop-filter: blur(16px);
+  border-bottom: 1px solid var(--border);
+}
+.nav-brand {
+  font-family: 'Albert Sans', sans-serif;
+  font-size: 15px; font-weight: 600;
+  color: var(--ink); text-decoration: none;
+  display: flex; align-items: center; gap: 8px;
+  letter-spacing: -.01em;
+}
+.nav-brand em { color: var(--blue); font-style: normal; }
+.nav-links { display: flex; gap: 32px; }
+.nav-links a {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px; letter-spacing: .04em; text-transform: uppercase;
+  color: var(--ink3); text-decoration: none; transition: color .15s;
+}
+.nav-links a:hover { color: var(--ink); }
+@media(max-width:640px) { .nav-links { display:none; } nav { padding: 0 20px; } }
+
+/* ── HERO ── */
+#hero {
+  min-height: 100vh;
+  display: flex; flex-direction: column; justify-content: center;
+  padding: 96px 48px 64px;
+  position: relative; overflow: hidden;
+  background: var(--bg);
+}
+#hero::before {
+  content: '';
+  position: absolute; inset: 0;
+  background:
+    radial-gradient(ellipse 60% 50% at 90% 20%, rgba(26,95,168,.06) 0%, transparent 55%),
+    radial-gradient(ellipse 50% 60% at 5% 80%,  rgba(14,122,98,.05) 0%, transparent 50%);
+  pointer-events: none;
+}
+.hero-rule {
+  width: 40px; height: 3px;
+  background: var(--blue); border-radius: 2px;
+  margin-bottom: 28px;
+}
+.eyebrow {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px; letter-spacing: .14em; text-transform: uppercase;
+  color: var(--ink3); margin-bottom: 18px;
+}
+#hero h1 {
+  font-family: 'Playfair Display', serif;
+  font-size: clamp(48px, 7.5vw, 100px);
+  font-weight: 900;
+  line-height: .93;
+  letter-spacing: -.025em;
+  color: var(--ink);
+  max-width: 740px;
+  margin-bottom: 28px;
+}
+#hero h1 em {
+  color: var(--blue);
+  font-style: italic;
+}
+.hero-sub {
+  max-width: 540px;
+  font-size: 17px; font-weight: 300; line-height: 1.75;
+  color: var(--ink2);
+  margin-bottom: 56px;
+}
+.hero-kpis { display: flex; gap: 56px; flex-wrap: wrap; }
+.kpi .v {
+  font-family: 'Playfair Display', serif;
+  font-size: 36px; font-weight: 700; line-height: 1;
+  color: var(--ink);
+}
+.kpi .v em { color: var(--blue); font-style: normal; font-size: .65em; font-family: 'JetBrains Mono', monospace; }
+.kpi .l {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px; text-transform: uppercase; letter-spacing: .07em;
+  color: var(--ink4); margin-top: 6px;
+}
+.scroll-hint {
+  position: absolute; bottom: 36px; left: 48px;
+  display: flex; align-items: center; gap: 10px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px; letter-spacing: .1em; text-transform: uppercase;
+  color: var(--ink4);
+}
+.scroll-arrow {
+  width: 24px; height: 24px;
+  border: 1px solid var(--ink4); border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 11px;
+  animation: bob 1.6s ease-in-out infinite;
+}
+@keyframes bob { 0%,100%{transform:translateY(0)} 50%{transform:translateY(4px)} }
+
+/* ── ALERT ── */
+.alert-wrap { padding: 0 48px; }
+.alert {
+  background: #fff8f0;
+  border: 1px solid #f0c090;
+  border-left: 4px solid #e07020;
+  border-radius: 0 10px 10px 0;
+  padding: 14px 20px;
+  font-size: 13.5px; line-height: 1.6;
+  color: #5a3010;
+  display: flex; gap: 12px;
+}
+.alert strong { color: #c04010; }
+
+/* ── SECTIONS ── */
+section {
+  padding: 88px 48px;
+  border-top: 1px solid var(--border);
+  position: relative; overflow: hidden;
+}
+.sec-num {
+  position: absolute; right: 44px; top: 56px;
+  font-family: 'Playfair Display', serif;
+  font-size: clamp(100px, 18vw, 220px);
+  font-weight: 900;
+  color: rgba(26,23,20,.04);
+  line-height: 1; pointer-events: none;
+  letter-spacing: -.04em; user-select: none;
+}
+.sec-eyebrow {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px; letter-spacing: .14em; text-transform: uppercase;
+  color: var(--ink4); margin-bottom: 12px;
+}
+.sec-title {
+  font-family: 'Playfair Display', serif;
+  font-size: clamp(30px, 4.5vw, 54px);
+  font-weight: 700;
+  letter-spacing: -.02em;
+  line-height: 1.05;
+  color: var(--ink);
+  margin-bottom: 14px;
+}
+.sec-desc {
+  font-size: 16px; font-weight: 300; line-height: 1.8;
+  color: var(--ink2);
+  max-width: 580px; margin-bottom: 48px;
+}
+
+/* ── WAFFLE ── */
+#waffle-wrap { display: grid; grid-template-columns: 1fr 1fr; gap: 52px; align-items: start; }
+@media(max-width:700px) { #waffle-wrap { grid-template-columns: 1fr; } }
+#waffle { display: grid; grid-template-columns: repeat(20,1fr); gap: 3px; cursor: pointer; }
+.wc { aspect-ratio: 1; border-radius: 2px; transition: transform .1s, opacity .25s; }
+.wc:hover { transform: scale(1.5); z-index: 2; position: relative; }
+#wtip {
+  position: fixed;
+  background: var(--ink); color: #fff;
+  border-radius: 8px; padding: 6px 12px;
+  font-size: 12px; font-family: 'JetBrains Mono', monospace;
+  pointer-events: none; display: none; z-index: 999; white-space: nowrap;
+}
+.wleg { display: flex; flex-direction: column; }
+.wli {
+  display: flex; align-items: flex-start; gap: 14px;
+  padding: 14px 10px; border-bottom: 1px solid var(--border);
+  cursor: pointer; border-radius: 10px; margin: 0 -10px;
+  transition: background .15s;
+}
+.wli:last-child { border-bottom: none; }
+.wli:hover { background: var(--bg3); }
+.wli-dot { width: 14px; height: 14px; border-radius: 3px; flex-shrink: 0; margin-top: 3px; }
+.wli-body { flex: 1; min-width: 0; }
+.wli-name { font-size: 14px; font-weight: 600; margin-bottom: 3px; color: var(--ink); }
+.wli-desc { font-size: 12px; color: var(--ink3); line-height: 1.55; }
+.wli-bar { height: 3px; background: var(--bg4); border-radius: 2px; margin-top: 7px; overflow: hidden; }
+.wli-bar-fill { height: 100%; border-radius: 2px; }
+.wli-pct {
+  font-family: 'Playfair Display', serif;
+  font-size: 26px; font-weight: 700;
+  color: var(--ink4); flex-shrink: 0;
+  transition: color .2s;
+}
+
+/* ── RIEGO ── */
+.riego-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 8px; }
+@media(max-width:600px) { .riego-cards { grid-template-columns: 1fr; } }
+.riego-card {
+  background: var(--bg2); border: 1px solid var(--border);
+  border-radius: 16px; padding: 30px; overflow: hidden;
+}
+.riego-card.bad  { border-top: 4px solid var(--red);   background: #fffafa; }
+.riego-card.good { border-top: 4px solid var(--green);  background: #f8fdf9; }
+.riego-efic {
+  font-family: 'Playfair Display', serif;
+  font-size: 60px; font-weight: 900; line-height: 1; margin-bottom: 10px;
+}
+.riego-card.bad  .riego-efic { color: var(--red); }
+.riego-card.good .riego-efic { color: var(--green); }
+.riego-tipo { font-size: 15px; font-weight: 600; margin-bottom: 8px; color: var(--ink); }
+.riego-desc { font-size: 13.5px; color: var(--ink2); line-height: 1.65; font-weight: 300; }
+
+/* ── ESCALA ── */
+.scale-rows { display: flex; flex-direction: column; }
+.scale-row {
+  display: grid; grid-template-columns: 175px 1fr 80px;
+  align-items: center; gap: 16px;
+  padding: 10px 10px; border-bottom: 1px solid var(--border);
+  border-radius: 8px; margin: 0 -10px;
+  cursor: pointer; transition: background .15s;
+}
+.scale-row:last-child { border-bottom: none; }
+.scale-row:hover { background: var(--bg3); }
+.sr-label { font-size: 12px; color: var(--ink3); line-height: 1.4; }
+.sr-label strong { display: block; font-size: 13.5px; font-weight: 600; color: var(--ink); margin-bottom: 2px; }
+.sr-track { height: 22px; background: var(--bg4); border-radius: 5px; overflow: hidden; }
+.sr-fill {
+  height: 100%; border-radius: 5px;
+  display: flex; align-items: center; padding-left: 8px;
+  font-family: 'JetBrains Mono', monospace; font-size: 10px;
+  color: rgba(255,255,255,.9); white-space: nowrap; overflow: hidden;
+  transition: width .9s cubic-bezier(.4,0,.2,1);
+}
+.sr-val {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 14px; font-weight: 500;
+  text-align: right; line-height: 1.2; color: var(--ink);
+}
+.sr-unit { font-size: 10px; color: var(--ink4); }
+
+/* ── PROYECTOS ── */
+.pgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(295px,1fr)); gap: 14px; }
+.pcard {
+  background: var(--bg2); border: 1px solid var(--border);
+  border-radius: 16px; padding: 22px;
+  cursor: pointer; transition: border-color .2s, box-shadow .2s;
+  position: relative; overflow: hidden;
+}
+.pcard::before {
+  content: ''; position: absolute;
+  top: 0; left: 0; right: 0; height: 3px;
+  background: var(--cc, var(--ink4));
+  transform: scaleX(0); transform-origin: left;
+  transition: transform .25s ease;
+}
+.pcard:hover { border-color: var(--border2); box-shadow: 0 4px 20px rgba(26,23,20,.07); }
+.pcard:hover::before, .pcard.open::before { transform: scaleX(1); }
+.pcard.open { border-color: var(--cc, var(--ink4)) !important; }
+.pc-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 6px; }
+.pc-name { font-family: 'Playfair Display', serif; font-size: 17px; font-weight: 700; line-height: 1.2; color: var(--ink); }
+.pc-emp { font-size: 11.5px; color: var(--ink3); margin-bottom: 14px; font-weight: 400; }
+.badge {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px; padding: 3px 9px; border-radius: 4px;
+  white-space: nowrap; flex-shrink: 0; font-weight: 500;
+}
+.b-op  { background: var(--green-bg);  color: var(--green);  border: 1px solid rgba(42,107,58,.2); }
+.b-dia { background: var(--amber-bg);  color: var(--amber);  border: 1px solid rgba(138,92,0,.2); }
+.b-pre { background: var(--purple-bg); color: var(--purple); border: 1px solid rgba(77,58,158,.2); }
+.pc-stats { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+.pstat { background: var(--bg5); border-radius: 8px; padding: 9px 11px; border: 1px solid var(--border); }
+.pstat .v { font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 500; color: var(--ink); }
+.pstat .l { font-size: 9px; color: var(--ink3); margin-top: 3px; text-transform: uppercase; letter-spacing: .04em; }
+.pc-meter { height: 4px; background: var(--bg4); border-radius: 2px; overflow: hidden; }
+.pc-meter-fill { height: 100%; border-radius: 2px; transition: width 1s ease; }
+.pc-meter-lbl { display: flex; justify-content: space-between; font-size: 10px; color: var(--ink4); margin-top: 5px; font-family: 'JetBrains Mono', monospace; }
+.pc-desc {
+  font-size: 13px; color: var(--ink2); line-height: 1.7; font-weight: 300;
+  border-top: 1px solid var(--border); padding-top: 12px; margin-top: 12px;
+  display: none;
+}
+.pcard.open .pc-desc { display: block; }
+
+/* ── SIMULADOR ── */
+.sim-layout { display: grid; grid-template-columns: 1fr 1fr; gap: 56px; align-items: start; }
+@media(max-width:800px) { .sim-layout { grid-template-columns: 1fr; } }
+.sim-ctrl { margin-bottom: 30px; }
+.sim-ctrl-hdr { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; }
+.sim-ctrl-name { font-size: 13.5px; color: var(--ink2); font-weight: 500; }
+.sim-ctrl-val {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 14px; color: var(--blue); font-weight: 500;
+  background: var(--blue-bg); padding: 2px 8px; border-radius: 4px;
+}
+.sim-hint { font-size: 11.5px; color: var(--ink4); margin-top: 6px; }
+input[type=range] {
+  -webkit-appearance: none; width: 100%;
+  height: 5px; border-radius: 3px;
+  background: var(--bg4); outline: none; cursor: pointer;
+  border: 1px solid var(--border);
+}
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 18px; height: 18px;
+  border-radius: 50%; background: var(--blue);
+  border: 2.5px solid white;
+  box-shadow: 0 1px 4px rgba(26,95,168,.25);
+  cursor: pointer; transition: transform .1s;
+}
+input[type=range]:hover::-webkit-slider-thumb { transform: scale(1.15); }
+.sim-boxes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 28px; }
+.sim-box {
+  background: var(--bg2); border: 1px solid var(--border);
+  border-radius: 14px; padding: 20px;
+}
+.sim-box-lbl {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px; text-transform: uppercase; letter-spacing: .06em;
+  color: var(--ink4); margin-bottom: 10px;
+}
+.sim-big {
+  font-family: 'Playfair Display', serif;
+  font-size: 38px; font-weight: 700; line-height: 1; margin-bottom: 6px;
+}
+.sim-sub { font-size: 12.5px; color: var(--ink3); line-height: 1.6; }
+.sim-sub strong { color: var(--ink); font-weight: 600; }
+.sbr { display: flex; flex-direction: column; gap: 9px; }
+.sbr-row { display: flex; align-items: center; gap: 10px; }
+.sbr-lbl { font-size: 11.5px; color: var(--ink3); width: 110px; text-align: right; flex-shrink: 0; }
+.sbr-track { flex: 1; height: 13px; background: var(--bg4); border-radius: 4px; overflow: hidden; border: 1px solid var(--border); }
+.sbr-fill { height: 100%; border-radius: 4px; transition: width .5s ease; }
+.sbr-num {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10.5px; color: var(--ink2); width: 54px; font-weight: 500;
+}
+
+/* ── MAPA ── */
+#map { width: 100%; height: 520px; }
+.leaflet-container { background: #dde8ef; }
+.leaflet-tile-pane { filter: saturate(.65) brightness(.95); }
+.leaflet-popup-content-wrapper {
+  background: var(--bg2) !important;
+  border: 1px solid var(--border2) !important;
+  border-radius: 10px !important;
+  box-shadow: 0 8px 32px rgba(26,23,20,.12) !important;
+}
+.leaflet-popup-tip { background: var(--bg2) !important; }
+.leaflet-popup-content { color: var(--ink) !important; font-family: 'Albert Sans',sans-serif !important; font-size: 13px !important; margin: 13px 16px !important; }
+.lp-t { font-family: 'Playfair Display',serif; font-weight: 700; font-size: 15px; margin-bottom: 6px; color: var(--ink); }
+.lp-r { color: var(--ink3); font-size: 12px; line-height: 1.6; }
+.lp-r strong { color: var(--ink); }
+.leaflet-control-attribution { background: rgba(247,245,240,.85) !important; color: var(--ink4) !important; font-size: 9px !important; }
+
+/* ── FOOTER ── */
+footer {
+  padding: 44px 48px;
+  border-top: 1px solid var(--border);
+  background: var(--bg3);
+  display: flex; flex-wrap: wrap;
+  justify-content: space-between; align-items: flex-end; gap: 20px;
+}
+.footer-src { font-size: 12px; color: var(--ink3); line-height: 1.9; }
+.footer-src strong { color: var(--ink); font-weight: 600; }
+.footer-copy {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px; color: var(--ink4); letter-spacing: .06em;
+}
+
+/* ── REVEAL ── */
+.reveal { opacity: 0; transform: translateY(18px); transition: opacity .7s ease, transform .7s ease; }
+.reveal.in { opacity: 1; transform: translateY(0); }
+
+/* ── RESPONSIVE ── */
+@media(max-width:640px) {
+  section, #hero, .alert-wrap, footer { padding-left: 20px; padding-right: 20px; }
+  .hero-kpis { gap: 28px; }
+  .sim-boxes { grid-template-columns: 1fr; }
+  .scale-row { grid-template-columns: 120px 1fr 56px; gap: 8px; }
+  nav { padding: 0 20px; }
+}
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <a class="nav-brand" href="#">💧 Agua <em>San Juan</em></a>
+  <div class="nav-links">
+    <a href="#proporciones">Proporciones</a>
+    <a href="#escala">Escala</a>
+    <a href="#proyectos">Proyectos</a>
+    <a href="#simulador">Simulador</a>
+    <a href="#mapa">Mapa</a>
+  </div>
+</nav>
+
+<!-- HERO -->
+<section id="hero">
+  <div class="hero-rule"></div>
+  <div class="eyebrow">Transparencia hídrica · San Juan, Argentina</div>
+  <h1>¿Quién consume el <em>agua</em> de San Juan?</h1>
+  <p class="hero-sub">Datos oficiales del Departamento de Hidráulica, INA-CRAS y las Declaraciones de Impacto Ambiental mineras. Una mirada educacional y sin sesgos sobre el reparto real del recurso hídrico.</p>
+  <div class="hero-kpis">
+    <div class="kpi"><div class="v">~1.100 <em>hm³</em></div><div class="l">consumo anual total</div></div>
+    <div class="kpi"><div class="v">91,9 <em>%</em></div><div class="l">uso agrícola</div></div>
+    <div class="kpi"><div class="v">0,96 <em>%</em></div><div class="l">minería activa hoy</div></div>
+    <div class="kpi"><div class="v">700–950 <em>hm³</em></div><div class="l">pronóstico 2025–26</div></div>
+  </div>
+  <div class="scroll-hint"><div class="scroll-arrow">↓</div>explorar</div>
+</section>
+
+<!-- ALERTA -->
+<div class="alert-wrap reveal" style="padding-top:32px;padding-bottom:32px">
+  <div class="alert">
+    <span style="flex-shrink:0;font-size:17px;line-height:1.2">⚠</span>
+    <span><strong>Alerta hídrica 2025–2026:</strong> el derrame proyectado del Río San Juan es de 700–950 hm³, caída del 24–40% respecto al ciclo anterior (1.250 hm³). El acuífero del Valle del Tulum bajó un promedio de <strong>2 metros</strong> en 2024. Fuente: Departamento de Hidráulica San Juan.</span>
+  </div>
+</div>
+
+<!-- §1 PROPORCIONES -->
+<section id="proporciones">
+  <div class="sec-num">1</div>
+  <div class="sec-eyebrow reveal">01 — Proporciones</div>
+  <div class="sec-title reveal">Cada cuadrado<br>es el 1% del agua</div>
+  <div class="sec-desc reveal">100 celdas, 100% del consumo hídrico provincial. Pasá el cursor sobre los colores o hacé clic para destacar cada sector y entender su peso real.</div>
+
+  <div id="waffle-wrap" class="reveal">
+    <div><div id="waffle"></div></div>
+    <div id="wleg"></div>
+  </div>
+
+  <!-- Riego -->
+  <div style="margin-top:80px">
+    <div class="sec-eyebrow reveal">El problema real</div>
+    <div class="sec-title reveal" style="font-size:clamp(26px,3.5vw,40px)">Eficiencia del riego agrícola</div>
+    <div class="sec-desc reveal">El agro usa el 91,9% del agua — pero gran parte se pierde. Pasar del riego por inundación al goteo es el mayor potencial de ahorro hídrico de la provincia.</div>
+    <div class="riego-cards reveal">
+      <div class="riego-card bad">
+        <div class="riego-efic">30–35%</div>
+        <div class="riego-tipo">Riego por inundación</div>
+        <div class="riego-desc">Método dominante hoy. El 65–70% del agua se pierde por evaporación e infiltración en canales sin revestir. Cubre la mayor parte del área cultivada del Valle del Tulum.</div>
+      </div>
+      <div class="riego-card good">
+        <div class="riego-efic">85–90%</div>
+        <div class="riego-tipo">Riego por goteo</div>
+        <div class="riego-desc">El Gobierno provincial incentiva la transición con créditos. Si el agro migrara al goteo, se liberarían <strong style="color:var(--green)">~550 hm³/año</strong> — más que todo el consumo minero proyectado multiplicado por 34.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- §2 ESCALA -->
+<section id="escala">
+  <div class="sec-num">2</div>
+  <div class="sec-eyebrow reveal">02 — Escala comparativa</div>
+  <div class="sec-title reveal">Todo en litros<br>por segundo</div>
+  <div class="sec-desc reveal">La misma unidad para todos los sectores. El agro recibe 36.000 L/s. La minería activa total suma ~102 L/s — el 0,28% de eso. Hacé clic en cualquier fila para ver el destello visual.</div>
+  <div class="scale-rows reveal" id="scale-rows"></div>
+</section>
+
+<!-- §3 PROYECTOS -->
+<section id="proyectos">
+  <div class="sec-num">3</div>
+  <div class="sec-eyebrow reveal">03 — Proyectos mineros</div>
+  <div class="sec-title reveal">Ninguno está<br>en construcción</div>
+  <div class="sec-desc reveal">Veladero y Gualcamayo son los únicos en operación activa. Los proyectos cupríferos tienen DIA aprobada pero sin obras iniciadas. Hacé clic en cada card para leer el detalle completo.</div>
+  <div class="pgrid reveal" id="pgrid"></div>
+</section>
+
+<!-- §4 SIMULADOR -->
+<section id="simulador">
+  <div class="sec-num">4</div>
+  <div class="sec-eyebrow reveal">04 — Simulador de escenarios</div>
+  <div class="sec-title reveal">¿Qué pasaría si…?</div>
+  <div class="sec-desc reveal">Mové los sliders para explorar escenarios. Todos los datos base son reales y verificados con fuentes oficiales.</div>
+  <div class="sim-layout">
+    <div class="reveal">
+      <div class="sim-ctrl">
+        <div class="sim-ctrl-hdr">
+          <span class="sim-ctrl-name">Ahorro agrícola por tecnificación</span>
+          <span class="sim-ctrl-val" id="sv-agro">10%</span>
+        </div>
+        <input type="range" min="0" max="50" value="10" step="1" id="sl-agro" oninput="sim()">
+        <div class="sim-hint">Porcentaje del riego que migra a sistemas de goteo o aspersión</div>
+      </div>
+      <div class="sim-ctrl">
+        <div class="sim-ctrl-hdr">
+          <span class="sim-ctrl-name">Josemaría — caudal operativo (L/s)</span>
+          <span class="sim-ctrl-val" id="sv-jos">515 L/s</span>
+        </div>
+        <input type="range" min="0" max="1200" value="515" step="1" id="sl-jos" oninput="sim()">
+        <div class="sim-hint">Promedio 515 L/s → pico máximo 1.200 L/s (DIA Mar 2026)</div>
+      </div>
+      <div class="sim-ctrl">
+        <div class="sim-ctrl-hdr">
+          <span class="sim-ctrl-name">Los Azules — caudal operativo (L/s)</span>
+          <span class="sim-ctrl-val" id="sv-az">150 L/s</span>
+        </div>
+        <input type="range" min="0" max="242" value="150" step="1" id="sl-az" oninput="sim()">
+        <div class="sim-hint">Promedio 150 L/s → máximo 242 L/s (DIA Dic 2024)</div>
+      </div>
+    </div>
+    <div class="reveal">
+      <div class="sim-boxes">
+        <div class="sim-box" style="border-top:3px solid var(--teal)">
+          <div class="sim-box-lbl">Agua liberada por ahorro agrícola</div>
+          <div class="sim-big" id="sim-ahorro" style="color:var(--teal)">101 hm³</div>
+          <div class="sim-sub" id="sim-ahorro-sub"></div>
+        </div>
+        <div class="sim-box" style="border-top:3px solid var(--blue)">
+          <div class="sim-box-lbl">Total minería en este escenario</div>
+          <div class="sim-big" id="sim-min" style="color:var(--blue)"></div>
+          <div class="sim-sub" id="sim-min-sub"></div>
+        </div>
+      </div>
+      <div style="font-family:'JetBrains Mono',monospace;font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink4);margin-bottom:14px">Comparación en hm³/año</div>
+      <div class="sbr" id="sbr"></div>
+    </div>
+  </div>
+</section>
+
+<!-- §5 MAPA -->
+<section id="mapa" style="padding-bottom:0;border-bottom:none">
+  <div class="sec-num">5</div>
+  <div class="sec-eyebrow reveal">05 — Mapa interactivo</div>
+  <div class="sec-title reveal">Proyectos y cuencas hídricas</div>
+  <div class="sec-desc reveal" style="margin-bottom:32px">Hacé clic en los marcadores o las zonas coloreadas para ver información. Los ríos muestran el flujo hacia el Valle del Tulum.</div>
+</section>
+<div id="map"></div>
+
+<!-- FOOTER -->
+<footer>
+  <div class="footer-src">
+    <strong>Fuentes oficiales:</strong> Departamento de Hidráulica San Juan · INA-CRAS 2024 · Cámara Minera SJ 2023–24<br>
+    DIAs: Josemaría Mar 2026 (Vicuña Corp / BHP+Lundin) · Los Azules Dic 2024 (McEwen Copper) · Veladero (Barrick/Shandong)<br>
+    <span style="color:var(--ink4)">Elaborado con fines educativos y de transparencia ciudadana. DAMS SRL — San Juan, Argentina.</span>
+  </div>
+  <div class="footer-copy">AGUA SAN JUAN © 2026</div>
+</footer>
+
+<div id="wtip"></div>
+
+<script>
+/* ── DATOS ── */
+const SECTORES = [
+  { id:'agro',    nombre:'Agricultura',        pct:91.9, color:'#2563a8', hm3:1011, lps:36000, cells:92,
+    desc:'Vid, olivos, hortalizas y frutales. Principal uso hídrico. El riego por inundación desperdicia el 65–70% del agua.' },
+  { id:'potable', nombre:'Agua potable (OSSE)', pct:7.9,  color:'#0e7a62', hm3:87,   lps:2760,  cells:8,
+    desc:'Red domiciliaria del Gran San Juan y localidades. Fuente principal: dique Ullum. Gestada por OSSE.' },
+  { id:'mineria', nombre:'Minería activa',      pct:0.96, color:'#b83232', hm3:3.2,  lps:102,   cells:1,
+    desc:'Solo Veladero (~47 L/s) y Gualcamayo (~55 L/s) en producción. Circuito cerrado. Usan 43–60% de sus concesiones.' },
+  { id:'ind',     nombre:'Industria / otros',  pct:0.14, color:'#8a5c00', hm3:1.5,  lps:50,    cells:0,
+    desc:'Manufactura, recreación, construcción. Dato estimado. Sin monitoreo público sistemático.' },
+];
+
+const SCALE = [
+  { label:'Agro total',      sub:'riego superficial',       lps:36000, color:'#2563a8', pct:100 },
+  { label:'10% ahorro agro', sub:'si se tecnifica el riego', lps:3600,  color:'#0e7a62', pct:10, dashed:true },
+  { label:'Agua potable',    sub:'OSSE — Gran San Juan',     lps:2760,  color:'#0e7a62', pct:7.7 },
+  { label:'Josemaría',       sub:'prom. DIA Mar 2026',       lps:515,   color:'#8a5c00', pct:1.43 },
+  { label:'Los Azules',      sub:'prom. DIA Dic 2024',       lps:150,   color:'#2a6b3a', pct:0.42 },
+  { label:'Gualcamayo',      sub:'uso real, en producción',  lps:55,    color:'#b83232', pct:0.15 },
+  { label:'Veladero',        sub:'uso real, en producción',  lps:47,    color:'#b83232', pct:0.13 },
+];
+
+const PROYECTOS = [
+  { nombre:'Veladero',           empresa:'Barrick Gold / Shandong · Iglesia', estado:'activo',
+    v1:'47 L/s',  l1:'uso real',        v2:'110 L/s',    l2:'concesión',  v3:'<0,5%',  l3:'del Jáchal',
+    pct:0.13, color:'#b83232',
+    desc:'Mina aurífera en operación desde 2009. Usa el 43% de su concesión de 110 L/s. Opera en circuito cerrado — solo repone el agua que se evapora. Equivale al riego de 24 hectáreas de cualquier cultivo. Es el principal pagador de concesiones hídricas al Departamento de Hidráulica.' },
+  { nombre:'Gualcamayo',         empresa:'Minera Alumbrera · Jáchal', estado:'activo',
+    v1:'~55 L/s', l1:'uso real',        v2:'116 L/s',    l2:'concesión',  v3:'<0,6%',  l3:'del Jáchal',
+    pct:0.15, color:'#b83232',
+    desc:'Mina aurífera activa desde 2009. Junto a Veladero representan el 0,96% de la disponibilidad hídrica provincial. Uso real menor al 60% de la concesión. Equivale al riego de 10 hectáreas. Circulación en circuito cerrado.' },
+  { nombre:'Josemaría (Vicuña)',  empresa:'BHP + Lundin (Vicuña Corp) · Iglesia', estado:'dia',
+    v1:'515 L/s', l1:'prom. operativo', v2:'1.200 L/s',  l2:'pico máximo', v3:'1,4%',  l3:'del riego Tulum',
+    pct:1.4,  color:'#8a5c00',
+    desc:'DIA aprobada en marzo de 2026. Construcción NO iniciada. Producirá concentrado de cobre. Recircula el 73% del agua. En pico máximo equivale al 4% del caudal del Jáchal. Plan futuro: desalinización en Chile. Vida útil estimada 25 años. Inventario: 1.425 Mt de mineral.' },
+  { nombre:'Los Azules',         empresa:'McEwen Copper · Calingasta', estado:'dia',
+    v1:'150 L/s', l1:'prom. operativo', v2:'242 L/s',    l2:'máximo DIA', v3:'0,53%',  l3:'del San Juan',
+    pct:0.42, color:'#2a6b3a',
+    desc:'DIA aprobada diciembre 2024. Construcción planificada desde 2026, operación ~2029. Lixiviación en bio-pilas: 75% menos agua que el diseño de 2017 (antes 600 L/s). Energía 100% renovable (YPF Luz). 8° proyecto de cobre más grande del mundo. Tecnología Nuton de Rio Tinto.' },
+  { nombre:'El Pachón',          empresa:'Glencore · Calingasta', estado:'pre',
+    v1:'—',       l1:'IIA pendiente',   v2:'USD 9.500 M', l2:'inversión est.', v3:'—',  l3:'sin datos aún',
+    pct:null, color:'#4d3a9e',
+    desc:'Sin DIA de explotación aprobada. IIA en elaboración. RIGI presentado en agosto 2025. Inversión estimada USD 9.500 M. Uno de los 15 mayores proyectos de cobre del mundo (6.000 Mt de mineral). Los datos hídricos definitivos estarán en el IIA de explotación final.' },
+];
+
+/* ── WAFFLE ── */
+function buildWaffle() {
+  const grid = document.getElementById('waffle');
+  const tip  = document.getElementById('wtip');
+  const cells = [];
+  SECTORES.forEach(s => { for (let i = 0; i < s.cells; i++) cells.push(s); });
+  while (cells.length < 100) cells.push(SECTORES[0]);
+
+  cells.forEach(s => {
+    const el = document.createElement('div');
+    el.className = 'wc';
+    el.style.background = s.color;
+    el.addEventListener('mousemove', ev => {
+      tip.style.display = 'block';
+      tip.style.left = ev.clientX + 14 + 'px';
+      tip.style.top  = ev.clientY + 14 + 'px';
+      tip.textContent = `${s.nombre}: ${s.pct}%  ·  ${s.hm3} hm³/año`;
+    });
+    el.addEventListener('mouseleave', () => tip.style.display = 'none');
+    el.addEventListener('click', () => flashSector(s.id));
+    grid.appendChild(el);
+  });
+
+  const leg = document.getElementById('wleg');
+  SECTORES.forEach(s => {
+    const el = document.createElement('div');
+    el.className = 'wli';
+    el.innerHTML = `
+      <div class="wli-dot" style="background:${s.color}"></div>
+      <div class="wli-body">
+        <div class="wli-name">${s.nombre}</div>
+        <div class="wli-desc">${s.desc}</div>
+        <div class="wli-bar"><div class="wli-bar-fill" style="width:${s.pct}%;background:${s.color}"></div></div>
+      </div>
+      <div class="wli-pct">${s.pct}%</div>`;
+    el.addEventListener('click', () => flashSector(s.id));
+    leg.appendChild(el);
+  });
+}
+
+function flashSector(id) {
+  const s = SECTORES.find(x => x.id === id);
+  document.querySelectorAll('.wc').forEach(el => {
+    el.style.opacity = (el.style.background === s.color || el.style.backgroundColor === s.color) ? '1' : '0.08';
+  });
+  setTimeout(() => document.querySelectorAll('.wc').forEach(el => el.style.opacity = ''), 2200);
+}
+
+/* ── SCALE ── */
+function buildScale() {
+  const cont = document.getElementById('scale-rows');
+  SCALE.forEach(d => {
+    const row = document.createElement('div');
+    row.className = 'scale-row';
+    const bg = d.dashed
+      ? `repeating-linear-gradient(90deg,${d.color} 0,${d.color} 6px,transparent 6px,transparent 11px)`
+      : d.color;
+    row.innerHTML = `
+      <div class="sr-label"><strong>${d.label}</strong>${d.sub}</div>
+      <div class="sr-track"><div class="sr-fill" style="width:${Math.max(d.pct,.5).toFixed(1)}%;background:${bg}">${d.lps.toLocaleString()} L/s</div></div>
+      <div class="sr-val">${d.lps >= 1000 ? (d.lps/1000).toFixed(1)+'k' : d.lps}<br><span class="sr-unit">L/s</span></div>`;
+    row.addEventListener('click', () => {
+      const fill = row.querySelector('.sr-fill');
+      const orig = fill.style.background;
+      fill.style.background = 'rgba(26,23,20,.15)';
+      setTimeout(() => fill.style.background = orig, 500);
+    });
+    cont.appendChild(row);
+  });
+}
+
+/* ── PROYECTOS ── */
+function buildProyectos() {
+  const cont = document.getElementById('pgrid');
+  PROYECTOS.forEach(p => {
+    const card = document.createElement('div');
+    card.className = 'pcard';
+    card.style.setProperty('--cc', p.color);
+    const badge = p.estado === 'activo'
+      ? '<span class="badge b-op">En producción</span>'
+      : p.estado === 'dia'
+      ? '<span class="badge b-dia">DIA aprobada</span>'
+      : '<span class="badge b-pre">Prefactibilidad</span>';
+    const mw = p.pct ? Math.min(p.pct * 25, 100).toFixed(0) : 0;
+    card.innerHTML = `
+      <div class="pc-top"><div><div class="pc-name">${p.nombre}</div></div>${badge}</div>
+      <div class="pc-emp">${p.empresa}</div>
+      <div class="pc-stats">
+        <div class="pstat"><div class="v" style="color:${p.color}">${p.v1}</div><div class="l">${p.l1}</div></div>
+        <div class="pstat"><div class="v">${p.v2}</div><div class="l">${p.l2}</div></div>
+        <div class="pstat"><div class="v">${p.v3}</div><div class="l">${p.l3}</div></div>
+      </div>
+      <div class="pc-meter"><div class="pc-meter-fill" style="width:${mw}%;background:${p.color}"></div></div>
+      <div class="pc-meter-lbl"><span>% vs riego agrícola total</span><span>${p.pct ? p.pct + '%' : '—'}</span></div>
+      <div class="pc-desc">${p.desc}</div>`;
+    card.addEventListener('click', () => card.classList.toggle('open'));
+    cont.appendChild(card);
+  });
+}
+
+/* ── SIMULADOR ── */
+function sim() {
+  const agro = +document.getElementById('sl-agro').value;
+  const jos  = +document.getElementById('sl-jos').value;
+  const az   = +document.getElementById('sl-az').value;
+  document.getElementById('sv-agro').textContent = agro + '%';
+  document.getElementById('sv-jos').textContent  = jos.toLocaleString() + ' L/s';
+  document.getElementById('sv-az').textContent   = az + ' L/s';
+
+  const K = 0.03156;
+  const ahorroHm3 = Math.round(1011 * agro / 100 * 10) / 10;
+  const josHm3    = Math.round(jos * K * 10) / 10;
+  const azHm3     = Math.round(az  * K * 10) / 10;
+  const velHm3 = 1.5, guaHm3 = 1.7;
+  const totalMin  = Math.round((josHm3 + azHm3 + velHm3 + guaHm3) * 10) / 10;
+  const ratio     = ahorroHm3 > 0 ? Math.round(ahorroHm3 / totalMin * 10) / 10 : '—';
+  const pctProv   = ((totalMin / 1100) * 100).toFixed(2);
+
+  document.getElementById('sim-ahorro').textContent = ahorroHm3 + ' hm³';
+  document.getElementById('sim-ahorro-sub').innerHTML = `Equivale a <strong>${ratio}×</strong> el consumo de toda la minería en este escenario.`;
+  document.getElementById('sim-min').textContent = totalMin + ' hm³';
+  document.getElementById('sim-min-sub').innerHTML = `<strong>${pctProv}%</strong> del total provincial (~1.100 hm³/año)`;
+
+  const rows = [
+    { label:'Agro (ajustado)', hm3: Math.round((1011 - ahorroHm3)*10)/10, color:'#2563a8', max:1100 },
+    { label:'Potable OSSE',    hm3: 87,      color:'#0e7a62', max:1100 },
+    { label:'Josemaría',       hm3: josHm3,  color:'#8a5c00', max:1100 },
+    { label:'Los Azules',      hm3: azHm3,   color:'#2a6b3a', max:1100 },
+    { label:'Veladero',        hm3: velHm3,  color:'#b83232', max:1100 },
+    { label:'Gualcamayo',      hm3: guaHm3,  color:'#b83232', max:1100 },
+  ];
+  document.getElementById('sbr').innerHTML = rows.map(r => `
+    <div class="sbr-row">
+      <div class="sbr-lbl">${r.label}</div>
+      <div class="sbr-track"><div class="sbr-fill" style="width:${Math.max((r.hm3/r.max)*100,.15)}%;background:${r.color}"></div></div>
+      <div class="sbr-num">${r.hm3} hm³</div>
+    </div>`).join('');
+}
+
+/* ── MAPA ── */
+function buildMapa() {
+  const map = L.map('map', { center:[-30.2,-68.8], zoom:7, zoomControl:true });
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '© OpenStreetMap', maxZoom: 13,
+  }).addTo(map);
+
+  const zonas = [
+    { n:'Iglesia',        c:'#1a5a8a', o:.22, coords:[[-28.27,-70.62],[-28.27,-68.90],[-29.50,-68.90],[-29.50,-70.62]], d:'Cuenca alta del Jáchal. Alberga <strong>Veladero</strong> (en producción) y <strong>Josemaría</strong> (DIA Mar 2026, sin construcción).' },
+    { n:'Jáchal',         c:'#1a7a4a', o:.22, coords:[[-28.27,-68.90],[-28.27,-67.60],[-29.50,-67.60],[-29.50,-68.90]], d:'Valle vitivinícola histórico. Alberga <strong>Gualcamayo</strong> (en producción). Minería activa = 0,96% del agua provincial.' },
+    { n:'Calingasta',     c:'#8a5c00', o:.22, coords:[[-29.50,-70.62],[-29.50,-68.90],[-32.00,-68.90],[-32.00,-70.62]], d:'Nacen afluentes del Río San Juan. Alberga <strong>Los Azules</strong> (DIA Dic 2024) y <strong>El Pachón</strong> (prefactibilidad).' },
+    { n:'Valle del Tulum',c:'#1a3a7a', o:.28, coords:[[-29.50,-68.90],[-29.50,-67.30],[-31.80,-67.30],[-31.80,-68.90]], d:'<strong>85% de la población</strong> de San Juan. Capital provincial. Riego: 36.000 L/s. Acuífero bajó 2 m en 2024.' },
+    { n:'Sur provincial', c:'#2a6b3a', o:.18, coords:[[-31.80,-68.90],[-31.80,-66.50],[-33.50,-66.50],[-33.50,-68.90]], d:'Valle Fértil, Sarmiento, 25 de Mayo. Agricultura extensiva. Sin proyectos mineros activos de gran escala.' },
+  ];
+  zonas.forEach(z => {
+    L.polygon(z.coords, { color:z.c, fillColor:z.c, fillOpacity:z.o, weight:1.5, opacity:.7 })
+      .addTo(map)
+      .bindPopup(`<div class="lp-t">${z.n}</div><div class="lp-r">${z.d}</div>`);
+  });
+
+  const rioJ = [[-28.62,-70.45],[-28.70,-70.10],[-28.82,-69.70],[-28.98,-69.25],[-29.10,-68.82],[-29.28,-68.42],[-29.48,-68.05],[-29.65,-67.72],[-29.80,-67.32],[-30.02,-67.00]];
+  const rioS = [[-31.20,-70.45],[-31.10,-70.05],[-30.95,-69.65],[-30.78,-69.25],[-30.60,-68.85],[-30.42,-68.55],[-30.25,-68.25],[-30.10,-67.95],[-30.05,-67.70],[-30.08,-67.45],[-30.15,-67.20]];
+  L.polyline(rioJ, { color:'#2a8ab4', weight:2.5, opacity:.8, dashArray:'10 5' }).addTo(map).bindPopup('<div class="lp-t">Río Jáchal</div><div class="lp-r">~220 hm³/año · Nace en Iglesia · fluye hacia el este</div>');
+  L.polyline(rioS, { color:'#1a5fa8', weight:3.2, opacity:.85, dashArray:'12 5' }).addTo(map).bindPopup('<div class="lp-t">Río San Juan</div><div class="lp-r">Pronóstico 2025–26: <strong>700–950 hm³ (–30%)</strong></div>');
+
+  [{ n:'Dique Caracoles',   lat:-30.78, lon:-69.20, d:'Embalse regulador del San Juan.' },
+   { n:'Dique Punta Negra', lat:-30.55, lon:-68.72, d:'Regula el riego del Valle del Tulum.' },
+   { n:'Dique Ullum',       lat:-31.43, lon:-68.52, d:'Principal fuente de agua potable del Gran San Juan (OSSE). Nivel crítico 2024–25.' },
+  ].forEach(dq => {
+    const icon = L.divIcon({ html:`<div style="width:13px;height:13px;background:rgba(255,255,255,.9);border:2px solid #555;border-radius:2px;transform:rotate(45deg)"></div>`, iconSize:[13,13], iconAnchor:[6,6], className:'' });
+    L.marker([dq.lat, dq.lon], { icon }).addTo(map).bindPopup(`<div class="lp-t">▪ ${dq.n}</div><div class="lp-r">${dq.d}</div>`);
+  });
+
+  const coords = { veladero:[-29.35,-69.98], gualcamayo:[-28.92,-68.75], josemaria:[-28.72,-70.05], losazules:[-31.05,-70.30], pachon:[-31.60,-70.35] };
+  const ids    = ['veladero','gualcamayo','josemaria','losazules','pachon'];
+  ids.forEach((id, i) => {
+    const p = PROYECTOS[i];
+    const [lat, lon] = coords[id];
+    const agua = p.v1 !== '—'
+      ? `<strong>Uso/prom:</strong> ${p.v1}<br><strong>Máx/conc:</strong> ${p.v2}<br><strong>vs. agro total:</strong> ${p.v3}`
+      : 'IIA de explotación pendiente';
+    const icon = L.divIcon({
+      html:`<div style="width:30px;height:30px;border-radius:50%;background:${p.color};border:2.5px solid white;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:white;font-family:'Albert Sans',sans-serif;box-shadow:0 2px 10px rgba(0,0,0,.25);cursor:pointer">${p.nombre.charAt(0)}</div>`,
+      iconSize:[30,30], iconAnchor:[15,15], className:''
+    });
+    L.marker([lat, lon], { icon }).addTo(map)
+      .bindPopup(`<div class="lp-t">⛏ ${p.nombre}</div><div class="lp-r"><strong>Empresa:</strong> ${p.empresa.split('·')[0].trim()}<br>${agua}</div>`);
+  });
+
+  map.fitBounds([[-33.6,-70.7],[-27.8,-66.4]]);
+}
+
+/* ── REVEAL ── */
+function setupReveal() {
+  const obs = new IntersectionObserver(entries => {
+    entries.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); obs.unobserve(e.target); } });
+  }, { threshold:.08 });
+  document.querySelectorAll('.reveal').forEach(el => obs.observe(el));
+}
+
+/* ── INIT ── */
+document.addEventListener('DOMContentLoaded', function() {
+  buildWaffle();
+  buildScale();
+  buildProyectos();
+  sim();
+  buildMapa();
+  setupReveal();
+});
+</script>
+</body>
+</html>
